@@ -1,0 +1,14 @@
+Product service template
+Copyright 2026 Fyber Labs
+
+Licensed under the Apache License, Version 2.0. See LICENSE.
+
+The runtime-context preparation code is adapted from hyperme-sh/controlplane-core,
+also licensed under Apache-2.0. Neutral controlplane dependencies retain their
+own copyright, license and notice files.
+
+Third-party software is distributed under its respective terms, not relicensed
+by this file. The runtime image includes a generated dependency notice inventory
+and copied upstream texts under /usr/share/doc/template-service/third-party.
+Python and Debian base-image notices remain at their original system locations.
+See licenses/README.md for scope and source records.

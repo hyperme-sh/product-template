@@ -1,0 +1,63 @@
+name: GHCR TEST publication
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+concurrency:
+  group: ghcr-runtime-test
+  cancel-in-progress: false
+jobs:
+  runtime:
+    if: github.repository == 'hyperme-sh/product-template' && github.ref == 'refs/heads/main'
+    # Repository identity is checked above; fork callers cannot publish.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2
+        with:
+          version: '0.11.26'
+          python-version: '3.13'
+      - name: Qualify without registry credentials
+        shell: bash
+        run: |
+          set -euo pipefail
+          output=$(mktemp -d "$RUNNER_TEMP/runtime-publication.XXXXXX")
+          echo "PREPARED_OUTPUT=$output" >> "$GITHUB_ENV"
+          export RELEASE_ARTIFACT_DIR="$output/dist"
+          export PREPARATION_EVIDENCE_DIR="$output/evidence"
+          export PREPARED_SNAPSHOT_DIR="$output/snapshot"
+          export QUALIFIED_IMAGE_OUTPUT="$output/image.json"
+          bash scripts/check-package.sh --fixtures
+          bash scripts/check-container.sh
+      - name: Publish the qualified image
+        env:
+          GHCR_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$PREPARED_OUTPUT/docker-auth"
+          mkdir -m 700 "$DOCKER_CONFIG"
+          trap 'rm -rf -- "$DOCKER_CONFIG"' EXIT
+          printf '%s' "$GHCR_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin
+          unset GHCR_TOKEN
+          image_id=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image_id"])' "$PREPARED_OUTPUT/image.json")
+          python3 scripts/publish_container.py --revision "$GITHUB_SHA" --image-id "$image_id" --channel test --publish
+      - name: Remove owned image and temporary files
+        if: always()
+        shell: bash
+        run: |
+          if [[ -n "${PREPARED_OUTPUT:-}" ]]; then
+            if [[ -f "$PREPARED_OUTPUT/image.json" ]]; then
+              image=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["image"])' "$PREPARED_OUTPUT/image.json")
+              docker image rm "$image" || true
+            fi
+            rm -rf -- "$PREPARED_OUTPUT"
+          fi

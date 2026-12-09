@@ -1,0 +1,22 @@
+{
+  "events": {
+    "template.sample.created.v1": {
+      "method": "to_event_payload",
+      "model": "SampleRecord",
+      "module": "template_service.domain.models",
+      "owner": "template"
+    }
+  },
+  "provenance": {
+    "commit": "63109b571fbb4c7a653cfa8cd5ffb8a56474ce50",
+    "files": {
+      "src/controlplane_events/schemas/registry.json": "e2e65c2d3534170a2dfb2f3b1a5c3b67bf496722ec2b4861c6e2aa79265497af",
+      "src/controlplane_events/schemas/template.sample.created.v1.json": "1c194d071b6f1f7b4e6ac03ba8025fa94526c067cc122665fdf6d5a0bc824e50",
+      "tests/event_schema_projection.py": "965361f8af144a89bda37f5972def63936c448d09228b1b3b577ed6a7509b122"
+    },
+    "repository": "hyperme-sh/controlplane-events"
+  },
+  "schema_sha256": {
+    "template.sample.created.v1": "df1b0617a38214e14ff5c0325abcea8ef5ae25c6017438decb090e91f175d379"
+  }
+}

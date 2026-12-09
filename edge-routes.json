@@ -1,0 +1,11 @@
+{
+  "schema_version": 1,
+  "product": "template",
+  "edge_routes": [
+    {
+      "prefix": "/api/v1/samples",
+      "service_id": "template",
+      "url_attr": "template_service_url"
+    }
+  ]
+}

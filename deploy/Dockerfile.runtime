@@ -1,0 +1,30 @@
+# Only qualified wheel bytes and hashed registry requirements enter this context.
+FROM python:3.13-slim-bookworm AS build
+WORKDIR /build
+RUN pip install --no-cache-dir uv==0.11.26
+COPY requirements.txt ./
+RUN uv venv /opt/template && uv pip sync --python /opt/template/bin/python --require-hashes requirements.txt
+COPY dependencies/ ./dependencies/
+COPY *.whl ./
+RUN uv pip install --python /opt/template/bin/python --no-deps dependencies/*.whl ./*.whl && uv pip check --python /opt/template/bin/python
+# This HTTP service does not ship Jupyter notebook frontend assets.
+RUN rm -rf /opt/template/share/jupyter
+COPY licenses/ ./licenses/
+COPY prepare_notices.py ./
+RUN /opt/template/bin/python -I prepare_notices.py /opt/notices licenses
+
+FROM python:3.13-slim-bookworm
+COPY --from=build /opt/template /opt/template
+COPY --from=build /opt/notices /usr/share/doc/template-service/third-party
+COPY LICENSE NOTICE /usr/share/doc/template-service/
+ENV PATH=/opt/template/bin:$PATH PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+ARG SOURCE_SHA
+ARG WHEEL_SHA256
+LABEL org.opencontainers.image.licenses="Apache-2.0" \
+      org.opencontainers.image.source="https://github.com/hyperme-sh/product-template" \
+      org.opencontainers.image.revision=${SOURCE_SHA} \
+      sh.hyperme.qualified-wheel-sha256=${WHEEL_SHA256}
+ENV GIT_SHA=${SOURCE_SHA} SERVICE_NAME=template-service
+USER 65532:65532
+EXPOSE 8000
+CMD ["/opt/template/bin/python", "-I", "-m", "template_service.main"]
