@@ -70,14 +70,13 @@ Service distribution will use GHCR containers. There is no wheel, source archive
 or prepared-snapshot publication workflow, and CI does not upload Actions
 archives. Temporary package builds are internal qualification inputs only.
 
-PR CI builds and inspects a non-root runtime image. Merged-main builds publish the qualified image to the [GHCR TEST channel](docs/ghcr-publication.md).
+PR CI builds and inspects a non-root runtime image. Merged-main builds publish the qualified image to [GHCR](docs/ghcr-publication.md) as `runtime:sha-<revision>` and may move `runtime:latest` when the commit is still `main`'s tip.
 Repository and package visibility remain unchanged. Neither a main merge nor
 successful qualification authorizes a manual tag, stable release or production
 promotion.
 
-TEST deployments must follow the moving test channel independently of peer
-services. Exact revisions and image digests identify tested builds; they must not
-pin running TEST services. Integration and end-to-end checks belong to the
+Downstream environments pin `runtime:sha-<revision>` or an authorized version tag;
+there is no `:test` or `:prod` channel tag. Integration and end-to-end checks belong to the
 scheduled central nightly batch. Do not dispatch those checks by hand.
 
 The existing `product-template-installed` nightly adapter invokes the package

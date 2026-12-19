@@ -14,14 +14,13 @@ CI builds temporary dependency wheels from the public Git revisions in `uv.lock`
   missing texts and changed supplement versions/hashes. The
   [source/replacement bundle](../licenses/SOURCES.md) covers the five recorded
   LGPL/MPL distributions, including verified bundled libcrypt source provenance.
-- [GHCR publication preparation](ghcr-publication.md) activates merged-main TEST publication
-  and retains an inactive release template. It publishes the already-qualified local image,
-  retains release admission and confines registry login to the final push step.
-  Release activation and package writer settings remain separate authorized changes;
-  GHCR has no ACR-style per-tag lock. Do not add human approval prerequisites.
-- Record exact source and image identifiers for diagnosis. Deploy TEST through
-  its moving channel; keep deployed integration and end-to-end validation in
-  the scheduled nightly batch.
+- [GHCR publication preparation](ghcr-publication.md) publishes merged-main builds as
+  immutable `sha-<git-revision>` tags (and `latest` only for the current `main` tip)
+  and retains an inactive release template. It publishes the already-qualified local image
+  and confines registry login to the final push step.
+  Release activation and package writer settings remain separate authorized changes.
+- Record exact source and image identifiers for diagnosis. Keep deployed integration and
+  end-to-end validation in the scheduled nightly batch.
 
 The anonymous CI job checks the neutral graph without repository credentials;
 it does not waive the hosted-code, licensing, history or image checks above.
