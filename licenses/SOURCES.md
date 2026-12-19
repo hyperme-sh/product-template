@@ -9,7 +9,7 @@ The prepared image carries upstream source archives at
 in `index.json`. These files travel inside the container; there is no separate
 Actions archive or package publication. The build refuses changed downloads,
 changed installed package versions, changed native files or a changed native
-SBOM. Source hashes identify the bytes supplied; TEST still uses moving channels.
+SBOM. Source hashes identify the bytes supplied; runtime images use immutable `sha-<revision>` or version tags.
 
 ## Included materials
 
