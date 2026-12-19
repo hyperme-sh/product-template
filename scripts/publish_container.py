@@ -54,8 +54,7 @@ def _inspect_local(run, image_ref):
 
 def _remote_config_digest(run, image_ref):
     result = run(
-        ['docker', 'buildx', 'imagetools', 'inspect', image_ref,
-         '--format', '{{.Manifest.Config.Digest}}'],
+        ['docker', 'buildx', 'imagetools', 'inspect', image_ref, '--raw'],
         capture_output=True, text=True,
     )
     if result.returncode != 0:
@@ -63,8 +62,15 @@ def _remote_config_digest(run, image_ref):
         if NOT_FOUND_RE.search(combined):
             raise LookupError(image_ref)
         raise RuntimeError(f'Registry inspect failed for {image_ref}: {combined}')
-    digest = (result.stdout or '').strip()
-    if not re.fullmatch(r'sha256:[0-9a-f]{64}', digest):
+    try:
+        manifest = json.loads(result.stdout or '')
+    except json.JSONDecodeError as exc:
+        raise RuntimeError(f'Invalid registry manifest JSON for {image_ref}: {exc}') from exc
+    config = manifest.get('config')
+    if not isinstance(config, dict):
+        raise RuntimeError(f'Registry manifest for {image_ref} missing config object')
+    digest = config.get('digest')
+    if not isinstance(digest, str) or not re.fullmatch(r'sha256:[0-9a-f]{64}', digest):
         raise RuntimeError(f'Unexpected config digest for {image_ref}: {digest!r}')
     return digest
 

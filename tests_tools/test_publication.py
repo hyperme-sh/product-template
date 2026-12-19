@@ -13,6 +13,32 @@ IMAGE = 'sha256:' + 'b' * 64
 IMMUTABLE = publication.REGISTRY_IMAGE + f':sha-{REVISION}'
 
 
+def oci_image_manifest(config_digest):
+    return json.dumps({
+        'schemaVersion': 2,
+        'mediaType': 'application/vnd.oci.image.manifest.v1+json',
+        'config': {
+            'mediaType': 'application/vnd.oci.image.config.v1+json',
+            'digest': config_digest,
+            'size': 4096,
+        },
+        'layers': [{
+            'mediaType': 'application/vnd.oci.image.layer.v1.tar+gzip',
+            'digest': 'sha256:' + 'd' * 64,
+            'size': 1,
+        }],
+    })
+
+
+def imagetools_raw_response(config_digest, *, absent=False, error=()):
+    if absent:
+        return SimpleNamespace(returncode=1, stdout='', stderr='manifest unknown')
+    if error:
+        code, stderr = error
+        return SimpleNamespace(returncode=code, stdout='', stderr=stderr)
+    return SimpleNamespace(returncode=0, stdout=oci_image_manifest(config_digest), stderr='')
+
+
 def test_main_channel_includes_immutable_sha_tag():
     plan = publication.publication_plan(REVISION, IMAGE, 'main')
     assert plan['targets'] == [IMMUTABLE]
@@ -59,7 +85,7 @@ def test_publish_checks_identity_and_cleans_local_tag(change):
             return SimpleNamespace(stdout=json.dumps([{'Id': IMAGE if change != 'id' and not (change == 'remote' and args[-1] != IMAGE) else 'wrong',
                 'Config': {'Labels': {'org.opencontainers.image.revision': REVISION if change != 'revision' else 'wrong'}}}]))
         if len(args) >= 3 and args[1] == 'buildx':
-            return SimpleNamespace(returncode=1, stdout='', stderr='manifest unknown')
+            return imagetools_raw_response(IMAGE, absent=True)
         if args[1] == 'push' and change == 'push':
             raise RuntimeError('push refused')
         return SimpleNamespace(returncode=0, stdout='', stderr='')
@@ -86,7 +112,7 @@ def test_preflight_refuses_digest_mismatch_before_any_push():
             return SimpleNamespace(stdout=json.dumps([{'Id': IMAGE,
                 'Config': {'Labels': {'org.opencontainers.image.revision': REVISION}}}]))
         if len(args) >= 3 and args[1] == 'buildx':
-            return SimpleNamespace(returncode=0, stdout=IMAGE[:-1] + 'c\n', stderr='')
+            return imagetools_raw_response(IMAGE[:-1] + 'c')
         raise AssertionError(args)
 
     plan = publication.publication_plan(REVISION, IMAGE, 'main', publish_latest=True)
@@ -106,7 +132,7 @@ def test_preflight_skips_immutable_push_when_sha_tag_already_matches():
                 payload['RepoDigests'] = []
             return SimpleNamespace(stdout=json.dumps([payload]))
         if len(args) >= 3 and args[1] == 'buildx':
-            return SimpleNamespace(returncode=0, stdout=IMAGE + '\n', stderr='')
+            return imagetools_raw_response(IMAGE)
         if args[1] in ('tag', 'push', 'pull', 'image'):
             return SimpleNamespace(returncode=0, stdout='', stderr='')
         raise AssertionError(args)
@@ -118,10 +144,35 @@ def test_preflight_skips_immutable_push_when_sha_tag_already_matches():
     assert IMMUTABLE not in [t for p in pushed for t in p]
 
 
+def test_remote_config_digest_parses_raw_oci_manifest():
+    captured = []
+
+    def run(args, **kwargs):
+        captured.append(args)
+        assert '--raw' in args
+        return imagetools_raw_response(IMAGE)
+
+    assert publication._remote_config_digest(run, IMMUTABLE) == IMAGE
+    assert captured[0][-1] == '--raw'
+
+
+@pytest.mark.parametrize('stdout,message', [
+    ('not-json', 'Invalid registry manifest JSON'),
+    ('{}', 'missing config object'),
+    (json.dumps({'config': {}}), 'Unexpected config digest'),
+])
+def test_remote_config_digest_rejects_malformed_manifest(stdout, message):
+    def run(args, **kwargs):
+        return SimpleNamespace(returncode=0, stdout=stdout, stderr='')
+
+    with pytest.raises(RuntimeError, match=message):
+        publication._remote_config_digest(run, IMMUTABLE)
+
+
 def test_registry_transient_errors_fail_closed():
     def run(args, **kwargs):
         if len(args) >= 3 and args[1] == 'buildx':
-            return SimpleNamespace(returncode=503, stdout='', stderr='service unavailable')
+            return imagetools_raw_response(IMAGE, error=(503, 'service unavailable'))
         if args[1:3] == ['image', 'inspect']:
             return SimpleNamespace(returncode=0, stdout=json.dumps([{'Id': IMAGE,
                 'Config': {'Labels': {'org.opencontainers.image.revision': REVISION}}}]))
